@@ -998,7 +998,19 @@ public sealed class SupplyChainValidator
 
             bool hasApplicableCapacity =
                 characteristic.CapacityConstraint is not null ||
-                resource?.CapacityConstraint is not null;
+                resource?.CapacityConstraint is not null ||
+                resource?.PhysicalFleet is not null;
+
+            if (resource?.PhysicalFleet is not null &&
+                characteristic.UnitCapacityConsumption is { } consumption &&
+                consumption.Values.Any(value => value <= 0.0))
+            {
+                AddError(
+                    issues,
+                    "TCH007",
+                    path + ".unitCapacityConsumption",
+                    "A physical fleet requires strictly positive unit-capacity consumption.");
+            }
 
             if (usesCapacity && !hasApplicableCapacity)
             {

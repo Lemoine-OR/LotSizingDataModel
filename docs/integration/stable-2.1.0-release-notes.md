@@ -6,7 +6,7 @@ A transport resource may declare an optional physical fleet. The fleet defines t
 
 For example, two long-haul trucks may start at Stock Lille and Stock Nantes, one at each site, while sharing the same transport resource. A truck used on one lane is unavailable for another departure until it reaches a warehouse. A directed Hub Centre → Stock Nantes empty movement can have a cost of 12 without changing Stock Nantes → Hub Centre.
 
-The formulation tracks vehicle availability by site and period. Loaded movement duration follows the corresponding assignment lead time. The solution model and checker include the physical-fleet decisions. Instances without a physical fleet continue to use the aggregate transport formulation. Existing supported legacy fleet annotations are migrated when reading a file.
+The formulation tracks vehicle availability by site and period. A trip with zero duration still consumes one departure for that period. Each article eligible for the fleet resource needs a strictly positive capacity consumption coefficient. Loaded movement duration follows the corresponding assignment lead time. The solution model and checker include the physical-fleet decisions. Instances without a physical fleet continue to use the aggregate transport formulation. Existing supported legacy fleet annotations are migrated when reading a file.
 
 ## Production and capacity
 
