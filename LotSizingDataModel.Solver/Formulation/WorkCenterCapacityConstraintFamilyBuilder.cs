@@ -82,6 +82,9 @@ public sealed class WorkCenterCapacityConstraintFamilyBuilder :
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
+                if (workCenter.GetProductionCapacity(period) is not double maximum)
+                    continue;
+
                 var expression =
                     new LinearExpressionBuilder();
 
@@ -136,7 +139,7 @@ public sealed class WorkCenterCapacityConstraintFamilyBuilder :
                                     period)
                                 .Build();
 
-                        if (context.VariableRegistry.TryGet(
+                        if (maximum > 0 && context.VariableRegistry.TryGet(
                                 setupKey,
                                 out MathematicalVariable? setupVariable) &&
                             setupVariable is not null)
@@ -195,7 +198,7 @@ public sealed class WorkCenterCapacityConstraintFamilyBuilder :
                             period)
                         .Build();
 
-                if (context.VariableRegistry.TryGet(
+                if (maximum > 0 && context.VariableRegistry.TryGet(
                         additionalKey,
                         out MathematicalVariable? additionalVariable) &&
                     additionalVariable is not null)
@@ -210,7 +213,7 @@ public sealed class WorkCenterCapacityConstraintFamilyBuilder :
                     $"_w{workCenter.Id}_t{period}",
                     expression.Build(),
                     MathematicalConstraintSense.LessThanOrEqual,
-                    workCenter.CapacityConstraint[period],
+                    maximum,
                     description:
                         "Global work-center capacity constraint.");
             }

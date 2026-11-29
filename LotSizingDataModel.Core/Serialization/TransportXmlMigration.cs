@@ -15,6 +15,8 @@ public static class TransportXmlMigration
     {
         ArgumentNullException.ThrowIfNull(reader);
         var document = XDocument.Load(reader);
+        if (document.Root is { } root)
+            PhysicalFleetXmlMigration.Migrate(root);
         foreach (var chain in document.Descendants().Where(e => e.Name.LocalName == "supplyChain"))
             MigrateSupplyChain(chain);
         return document;

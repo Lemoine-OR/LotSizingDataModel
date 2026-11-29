@@ -122,6 +122,8 @@ public static class MathematicalDecisionCategory
     /// Identifies additional transport-resource-capacity
     /// decision variables.
     /// </summary>
+    public const string PhysicalFleet = "physicalFleet";
+
     public const string TransportResourceAdditionalCapacity =
         "transportResourceAdditionalCapacity";
 

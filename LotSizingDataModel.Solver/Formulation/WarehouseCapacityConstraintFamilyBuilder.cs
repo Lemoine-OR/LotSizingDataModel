@@ -69,6 +69,9 @@ public sealed class WarehouseCapacityConstraintFamilyBuilder :
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
+                if (entry.Warehouse.GetStorageCapacity(period) is not double maximum)
+                    continue;
+
                 var expression =
                     new LinearExpressionBuilder();
 
@@ -172,7 +175,7 @@ public sealed class WarehouseCapacityConstraintFamilyBuilder :
                     $"_t{period}",
                     expression.Build(),
                     MathematicalConstraintSense.LessThanOrEqual,
-                    entry.Warehouse.CapacityConstraint[period],
+                    maximum,
                     description:
                         "Global warehouse capacity constraint.");
             }

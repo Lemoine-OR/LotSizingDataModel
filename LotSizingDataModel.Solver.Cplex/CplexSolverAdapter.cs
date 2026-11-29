@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ILOG.CPLEX;
@@ -10,6 +11,7 @@ using LotSizingDataModel.Solver.Adapters;
 using LotSizingDataModel.Solver.Common;
 using LotSizingDataModel.Solver.Execution;
 using LotSizingDataModel.Solver.Modeling;
+using LotSizingDataModel.Solver.Mapping;
 using LotSizingDataModel.Solver.Monitoring;
 
 namespace LotSizingDataModel.Solver.Cplex;
@@ -314,8 +316,6 @@ public sealed class CplexSolverAdapter :
                     () => cplex.Solve(),
                     CancellationToken.None);
 
-            stopwatch.Stop();
-
             var result =
                 BuildResult(
                     request.Model,
@@ -324,6 +324,12 @@ public sealed class CplexSolverAdapter :
                     hasSolution,
                     stopwatch.Elapsed,
                     cancellationToken.IsCancellationRequested);
+
+            if (result.IsOptimal && result.ObjectiveValue is double optimum && !cancellationToken.IsCancellationRequested)
+                await MinimizeProductionSetupsAsync(request, translation, result, optimum, stopwatch, cancellationToken);
+
+            stopwatch.Stop();
+            result.SolveDuration = stopwatch.Elapsed;
 
             foreach (string diagnostic in parameterDiagnostics)
             {
@@ -401,6 +407,66 @@ public sealed class CplexSolverAdapter :
         }
 
         aborter?.Abort();
+    }
+
+    private static async Task MinimizeProductionSetupsAsync(
+        MathematicalModelSolveRequest request,
+        CplexModelTranslationResult translation,
+        MathematicalModelSolveResult primary,
+        double optimum,
+        Stopwatch stopwatch,
+        CancellationToken cancellationToken)
+    {
+        if (request.Model is not { } model)
+            return;
+
+        var setups = model.Variables.Where(variable =>
+                variable.VariableType == MathematicalVariableType.Binary &&
+                variable.DomainKey?.StartsWith(MathematicalDecisionCategory.Setup + "|", StringComparison.Ordinal) == true)
+            .ToArray();
+        var originalCount = setups.Count(variable => primary.FindVariableValue(variable.Id)?.Value > 0.5);
+        if (originalCount == 0)
+            return;
+
+        var cplex = translation.Cplex;
+        if (request.Parameters.TimeLimitSeconds is double limit)
+        {
+            var remaining = limit - stopwatch.Elapsed.TotalSeconds;
+            if (remaining <= 0)
+                return;
+            cplex.SetParam(NativeCplex.Param.TimeLimit, remaining);
+        }
+
+        var objective = request.Model.Objective.Expression;
+        var cost = cplex.LinearNumExpr();
+        foreach (var term in objective.Terms)
+            cost.AddTerm(term.Coefficient, translation.GetVariable(term.VariableId));
+        cplex.AddEq(cost, optimum - objective.Constant, "preserve_primary_objective");
+        var setupCount = cplex.LinearNumExpr();
+        foreach (var variable in setups)
+            setupCount.AddTerm(1, translation.GetVariable(variable.Id));
+        var nativeObjective = cplex.GetObjective();
+        nativeObjective.Sense = ILOG.Concert.ObjectiveSense.Minimize;
+        nativeObjective.Expr = setupCount;
+
+        var found = await Task.Run(() => cplex.Solve(), CancellationToken.None);
+        if (!found || cancellationToken.IsCancellationRequested)
+        {
+            primary.AddDiagnostic("Production setup tie-break did not return a usable solution; primary optimum retained.");
+            return;
+        }
+
+        var values = request.Model.Variables.ToDictionary(variable => variable.Id,
+            variable => cplex.GetValue(translation.GetVariable(variable.Id)));
+        var actualCost = objective.Constant + objective.Terms.Sum(term => term.Coefficient * values[term.VariableId]);
+        var actualCount = setups.Count(variable => values[variable.Id] > 0.5);
+        if (Math.Abs(actualCost - optimum) > 1e-8 || actualCount >= originalCount)
+            return;
+
+        primary.VariableValues.Clear();
+        foreach (var variable in request.Model.Variables)
+            primary.AddVariableValue(new MathematicalVariableValue(variable.Id, values[variable.Id], variable.Name, variable.DomainKey));
+        primary.AddDiagnostic($"Production setup tie-break: {originalCount} → {actualCount} at unchanged primary objective {optimum:G17}.");
     }
 
     private static MathematicalModelSolveResult BuildResult(

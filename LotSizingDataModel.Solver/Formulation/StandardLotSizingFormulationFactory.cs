@@ -91,6 +91,7 @@ public static class StandardLotSizingFormulationFactory
             new ShortageVariableFamilyBuilder(),
             new ProcurementVariableFamilyBuilder(),
             new TransportVariableFamilyBuilder(),
+            new PhysicalFleetFormulation.Variables(),
             new TransportSetupVariableFamilyBuilder(),
             new TransportAdditionalCapacityVariableFamilyBuilder(),
             new WorkCenterActivationVariableFamilyBuilder(),
@@ -127,6 +128,7 @@ public static class StandardLotSizingFormulationFactory
             new ShortageCostObjectiveTermBuilder(),
             new ProcurementCostObjectiveTermBuilder(),
             new TransportCostObjectiveTermBuilder(),
+            new PhysicalFleetFormulation.Costs(),
             new TransportSetupCostObjectiveTermBuilder(),
             new TransportAdditionalCapacityCostObjectiveTermBuilder(),
             new WorkCenterResourceCostObjectiveTermBuilder(),
@@ -175,6 +177,7 @@ public static class StandardLotSizingFormulationFactory
             new SupplierCapacityConstraintFamilyBuilder(),
             new TransportSpecificCapacityConstraintFamilyBuilder(),
             new TransportResourceCapacityConstraintFamilyBuilder(),
+            new PhysicalFleetFormulation.Constraints(),
 
             new WorkCenterActivationLinkConstraintFamilyBuilder(),
             new WarehouseActivationLinkConstraintFamilyBuilder(),

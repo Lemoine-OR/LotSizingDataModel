@@ -52,6 +52,9 @@ public sealed class CplexModelTranslator
                         cplex,
                         variable);
 
+                // Extract even unused variables so every mapped value can be read after solve.
+                cplex.Add(nativeVariable);
+
                 variablesById.Add(
                     variable.Id,
                     nativeVariable);

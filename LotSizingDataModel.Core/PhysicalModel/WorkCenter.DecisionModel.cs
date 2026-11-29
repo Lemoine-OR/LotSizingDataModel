@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Xml.Serialization;
@@ -28,7 +28,7 @@ public sealed partial class WorkCenter :
     /// A null value means that the work center is not subject
     /// to an explicit capacity constraint.
     /// </summary>
-    [XmlElement("capacityConstraint")]
+    [XmlIgnore]
     public CapacityConstraint? CapacityConstraint
     {
         get => _capacityConstraint;
@@ -37,6 +37,17 @@ public sealed partial class WorkCenter :
             value,
             nameof(CapacityConstraint));
     }
+
+    /// <summary>XML capacity series with INF for unbounded periods.</summary>
+    [XmlElement("capacityConstraint")]
+    public ResourceCapacitySeries? SerializedCapacity
+    {
+        get => ResourceCapacitySeries.FromConstraint(CapacityConstraint);
+        set => CapacityConstraint = value?.ToConstraint();
+    }
+
+    /// <summary>Returns the maximum production capacity, or null when the period is unbounded.</summary>
+    public double? GetProductionCapacity(int period) => CapacityConstraint?.GetFiniteMaximumCapacity(period);
 
     /// <summary>
     /// Gets or sets the maximum additional capacity that may
@@ -184,11 +195,19 @@ public sealed partial class WorkCenter :
                 "The planning horizon cannot be negative.");
         }
 
+        int previousCapacityHorizon = CapacityConstraint?.PlanningHorizon ?? 0;
+
         // Resize every active decision parameter.
         foreach (IPlanningHorizonAware parameter
                  in GetDecisionParameters())
         {
             parameter.ResizeTimeSeries(periodCount);
+        }
+
+        if (CapacityConstraint is not null)
+        {
+            for (int period = previousCapacityHorizon + 1; period <= periodCount; period++)
+                CapacityConstraint.Values.SetUnboundedCapacityPeriod(period);
         }
 
         // Notify dependent computed properties.

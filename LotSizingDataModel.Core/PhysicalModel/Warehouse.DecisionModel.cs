@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Xml.Serialization;
@@ -30,15 +30,23 @@ public abstract partial class Warehouse :
     ///
     /// Corresponds to CMax[v,t].
     /// </summary>
-    [XmlElement("capacityConstraint")]
+    [XmlIgnore]
     public CapacityConstraint? CapacityConstraint
     {
         get => _capacityConstraint;
-        set => SetDecisionParameter(
-            ref _capacityConstraint,
-            value,
-            nameof(CapacityConstraint));
+        set => SetDecisionParameter(ref _capacityConstraint, value, nameof(CapacityConstraint));
     }
+
+    /// <summary>XML capacity series with INF for unbounded periods.</summary>
+    [XmlElement("capacityConstraint")]
+    public ResourceCapacitySeries? SerializedCapacity
+    {
+        get => ResourceCapacitySeries.FromConstraint(CapacityConstraint);
+        set => CapacityConstraint = value?.ToConstraint();
+    }
+
+    /// <summary>Returns the maximum storage capacity, or null when the period is unbounded.</summary>
+    public double? GetStorageCapacity(int period) => CapacityConstraint?.GetFiniteMaximumCapacity(period);
 
     /// <summary>
     /// Gets or sets the maximum additional storage capacity
@@ -165,6 +173,8 @@ public abstract partial class Warehouse :
         (AdditionalCapacity is null ||
          CapacityConstraint is not null) &&
 
+        (FixedUsageCost is null || CapacityConstraint is null || !System.Linq.Enumerable.Any(CapacityConstraint.Values, double.IsPositiveInfinity)) &&
+
         (AdditionalCapacityCost is null ||
          AdditionalCapacity is not null);
 
@@ -186,11 +196,19 @@ public abstract partial class Warehouse :
                 "The planning horizon cannot be negative.");
         }
 
+        int previousCapacityHorizon = CapacityConstraint?.PlanningHorizon ?? 0;
+
         // Resize every active decision parameter.
         foreach (IPlanningHorizonAware parameter
                  in GetDecisionParameters())
         {
             parameter.ResizeTimeSeries(periodCount);
+        }
+
+        if (CapacityConstraint is not null && FixedUsageCost is null)
+        {
+            for (int period = previousCapacityHorizon + 1; period <= periodCount; period++)
+                CapacityConstraint.Values.SetUnboundedCapacityPeriod(period);
         }
 
         // Notify dependent computed properties.

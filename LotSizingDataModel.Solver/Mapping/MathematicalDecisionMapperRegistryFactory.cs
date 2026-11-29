@@ -37,6 +37,7 @@ public static class MathematicalDecisionMapperRegistryFactory
         registry.Register(new BacklogDecisionMapper());
         registry.Register(new ShortageDecisionMapper());
         registry.Register(new TransportDecisionMapper());
+        registry.Register(new PhysicalFleetDecisionMapper());
         registry.Register(new TransportSetupDecisionMapper());
         registry.Register(
             new TransportAdditionalCapacityDecisionMapper());

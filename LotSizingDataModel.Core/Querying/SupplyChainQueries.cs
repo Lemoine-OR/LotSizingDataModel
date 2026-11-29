@@ -763,10 +763,10 @@ public sealed class SupplyChainQueries
         WorkCenter resource =
             Index.GetRequiredWorkCenter(workCenter);
 
-        return CreateCapacitySnapshot(
-            resource.CapacityConstraint,
-            resource.AdditionalCapacity,
-            period,
+        double? maximum = resource.GetProductionCapacity(period);
+        return new CapacitySnapshot(
+            maximum,
+            maximum > 0 ? resource.AdditionalCapacity?.GetMaximumAdditionalCapacity(period) : null,
             isItemSpecific: false);
     }
 
@@ -784,10 +784,10 @@ public sealed class SupplyChainQueries
         Warehouse resource =
             Index.GetRequiredWarehouse(warehouse);
 
-        return CreateCapacitySnapshot(
-            resource.CapacityConstraint,
-            resource.AdditionalCapacity,
-            period,
+        double? maximum = resource.GetStorageCapacity(period);
+        return new CapacitySnapshot(
+            maximum,
+            maximum.HasValue ? resource.AdditionalCapacity?.GetMaximumAdditionalCapacity(period) : null,
             isItemSpecific: false);
     }
 

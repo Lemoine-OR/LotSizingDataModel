@@ -129,17 +129,6 @@ public static class ProductionSetupFamilyValidator
                     "Family setup time must use the global planning horizon.");
             }
 
-            if (family.SetupTime is not null &&
-                family.SetupTime.Values.Any(value => value > 0.0) &&
-                workCenter is not null &&
-                workCenter.CapacityConstraint is null)
-            {
-                AddError(
-                    issues,
-                    "PRODUCTION_SETUP_FAMILY.CAPACITY_REQUIRED",
-                    path + ".setupTime",
-                    "Positive family setup time requires a capacity-constrained work center.");
-            }
         }
     }
 

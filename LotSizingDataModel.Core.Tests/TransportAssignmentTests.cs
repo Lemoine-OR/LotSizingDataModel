@@ -222,4 +222,30 @@ public sealed class TransportAssignmentTests
         Assert.Equal(3, path.TotalLeadTime);
         Assert.Equal(2, Assert.Single(path.Legs).TransportResource.Id);
     }
+
+    [Fact]
+    public void PhysicalFleet_LegacyMetadataBecomesOfficialAndSurvivesNativeRoundTrip()
+    {
+        var serializer = new SupplyChainXmlSerializer();
+        var original = XDocument.Parse(serializer.SerializeToString(Chain(), false));
+        var resource = original.Descendants("transportResource").First();
+        resource.AddFirst(new XProcessingInstruction("lotsizing-transport-fleet",
+            """{"VehicleCount":2,"CapacityPerVehicle":20,"InitialAllocation":[{"Warehouse":{"Kind":3,"Id":1},"Count":1},{"Warehouse":{"Kind":3,"Id":2},"Count":1}],"EmptyMovements":[{"Origin":{"Kind":3,"Id":3},"Destination":{"Kind":3,"Id":1},"Duration":1},{"Origin":{"Kind":3,"Id":3},"Destination":{"Kind":3,"Id":2},"Duration":3}]}"""));
+
+        var migrated = serializer.DeserializeFromString(original.ToString(), false);
+        var official = serializer.SerializeToString(migrated, false);
+        Assert.Contains("<physicalFleet", official);
+        Assert.DoesNotContain("lotsizing-transport-fleet", official);
+        var copy = serializer.DeserializeFromString(official, false);
+        var fleet = Assert.IsType<PhysicalTransportFleet>(copy.TransportResources[0].PhysicalFleet);
+        Assert.Equal(2, fleet.VehicleCount);
+        Assert.Equal(20m, fleet.CapacityPerVehicle);
+        Assert.Equal(new[] { 1, 2 }, fleet.InitialAllocation.Select(row => row.Warehouse!.ReferenceId));
+        Assert.Equal(new[] { 1, 3 }, fleet.EmptyMovements.Select(row => row.Duration));
+        Assert.Null(copy.TransportResources[1].PhysicalFleet);
+        Assert.Equal(10, copy.TransportResources[0].CapacityConstraint![1]);
+        Assert.DoesNotContain(new SupplyChainValidator().Validate(copy), issue => issue.Code.StartsWith("FLEET"));
+        fleet.VehicleCount = 3;
+        Assert.Contains(new SupplyChainValidator().Validate(copy), issue => issue.Code == "FLEET003");
+    }
 }

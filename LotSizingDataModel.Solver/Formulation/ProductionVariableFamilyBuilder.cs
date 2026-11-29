@@ -1,6 +1,8 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using LotSizingDataModel.Core.Indexing;
 using LotSizingDataModel.Core.Relationships;
 using LotSizingDataModel.Instance;
 using LotSizingDataModel.Solver.Building;
@@ -93,6 +95,8 @@ public sealed class ProductionVariableFamilyBuilder :
                 "instance with a non-positive planning horizon.");
         }
 
+        var index = new SupplyChainIndex(instance.SupplyChain);
+
         foreach (
             ProductionRouting routing
             in instance.SupplyChain.ProductionRoutings)
@@ -106,6 +110,8 @@ public sealed class ProductionVariableFamilyBuilder :
                     "strictly positive identifier before the " +
                     "mathematical formulation is built.");
             }
+
+            var workCenters = routing.WorkCenters.Select(index.GetRequiredWorkCenter).ToArray();
 
             for (
                 int period = 1;
@@ -128,11 +134,14 @@ public sealed class ProductionVariableFamilyBuilder :
                 string variableName =
                     $"x_r{routing.Id}_t{period}";
 
+                // A closed stage forbids production even when its unit consumption is zero.
+                double upperBound = workCenters.Any(center => center.GetProductionCapacity(period) == 0)
+                    ? 0 : double.PositiveInfinity;
                 AddNonNegativeContinuousVariable(
                     context,
                     variableName,
                     domainKey,
-                    double.PositiveInfinity,
+                    upperBound,
                     $"Production quantity for routing " +
                     $"{routing.Id} in period {period}.");
             }

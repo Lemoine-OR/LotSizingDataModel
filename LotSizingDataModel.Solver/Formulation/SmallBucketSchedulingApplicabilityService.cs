@@ -1,3 +1,4 @@
+using System.Linq;
 using LotSizingDataModel.Core.DecisionModel.Scheduling;
 using LotSizingDataModel.Core.PhysicalModel;
 using LotSizingDataModel.Core.Relationships;
@@ -45,7 +46,8 @@ public sealed class SmallBucketSchedulingApplicabilityService
 
         var capacityConstraint=wc.CapacityConstraint;
         if(capacityConstraint is null ||
-           capacityConstraint.PlanningHorizon!=instance.PlanningHorizon) return false;
+           capacityConstraint.PlanningHorizon!=instance.PlanningHorizon ||
+           capacityConstraint.Values.Any(double.IsPositiveInfinity)) return false;
 
         if(wc.AdditionalCapacity is not null &&
            (kind==SmallBucketSchedulingFormulationKind.Dlsp ||

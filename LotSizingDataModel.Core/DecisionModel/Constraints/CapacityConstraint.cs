@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Xml.Serialization;
 using LotSizingDataModel.Core.Common;
 
@@ -82,6 +82,13 @@ public sealed class CapacityConstraint :
     public double GetMaximumCapacity(int period)
     {
         return GetValue(period);
+    }
+
+    /// <summary>Returns the finite limit, or null for an unbounded period.</summary>
+    public double? GetFiniteMaximumCapacity(int period)
+    {
+        double value = GetMaximumCapacity(period);
+        return double.IsPositiveInfinity(value) ? null : value;
     }
 
     /// <summary>

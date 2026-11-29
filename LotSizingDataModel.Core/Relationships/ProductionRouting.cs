@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.ComponentModel;
 using System.Collections.Generic;
 using System.Linq;
 using System.Xml.Serialization;
@@ -21,6 +22,7 @@ public sealed partial class ProductionRouting : ModelObject
     private int _itemId;
     private int _plantId;
     private int _leadTime;
+    private bool _operationOrderConfirmed;
     private List<WorkCenterReference> _workCenters = new();
 
     /// <summary>
@@ -162,6 +164,19 @@ public sealed partial class ProductionRouting : ModelObject
             // Update the backing field and notify property change if value differs
             SetProperty(ref _leadTime, value);
         }
+    }
+
+    /// <summary>
+    /// Gets or sets whether the operator confirmed that the work-center
+    /// references are listed in execution order. In an older instance,
+    /// the order of multiple references is not assumed to be confirmed.
+    /// </summary>
+    [DefaultValue(false)]
+    [XmlAttribute("operationOrderConfirmed")]
+    public bool OperationOrderConfirmed
+    {
+        get => _operationOrderConfirmed;
+        set => SetProperty(ref _operationOrderConfirmed, value);
     }
 
     /// <summary>

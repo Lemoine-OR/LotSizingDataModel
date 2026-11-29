@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Xml.Serialization;
@@ -17,6 +17,8 @@ namespace LotSizingDataModel.Core.PhysicalModel;
 [XmlType(TypeName = "plant")]
 public sealed partial class Plant : IdentifiedEntity
 {
+    private bool _manufacturedItemIdsDeclared;
+    private List<int> _manufacturedItemIds = new();
     private PlantWarehouse _warehouse = new();
     private List<WorkCenter> _workCenters = new();
 
@@ -103,6 +105,30 @@ public sealed partial class Plant : IdentifiedEntity
 
             OnPropertyChanged(nameof(WorkCenters));
         }
+    }
+
+    /// <summary>
+    /// Gets or sets the identifiers of the items the plant is declared to
+    /// manufacture. An item may be declared before any routing is defined.
+    /// </summary>
+    [XmlArray("manufacturedItemIds")]
+    [XmlArrayItem("itemId")]
+    public List<int> ManufacturedItemIds
+    {
+        get => _manufacturedItemIds;
+        set => SetProperty(ref _manufacturedItemIds, value ?? new List<int>());
+    }
+
+    /// <summary>
+    /// Gets or sets whether the manufactured-item list was explicitly declared.
+    /// An empty declared list differs from an absent legacy declaration.
+    /// A nonempty list always constitutes a declaration.
+    /// </summary>
+    [XmlIgnore]
+    public bool ManufacturedItemIdsSpecified
+    {
+        get => _manufacturedItemIdsDeclared || ManufacturedItemIds.Count > 0;
+        set => SetProperty(ref _manufacturedItemIdsDeclared, value);
     }
 
     /// <summary>

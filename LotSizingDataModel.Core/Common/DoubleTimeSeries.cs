@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -84,20 +84,25 @@ public sealed class DoubleTimeSeries :
         set
         {
             ValidateFiniteValue(value, nameof(value));
-
-            int index = ConvertPeriodToIndex(period);
-
-            // Avoid unnecessary notifications if the value does not change
-            if (_values[index].Equals(value))
-            {
-                return;
-            }
-
-            _values[index] = value;
-
-            OnPropertyChanged(nameof(Values));
-            OnPropertyChanged("Item[]");
+            SetPeriodValue(period, value);
         }
+    }
+
+    // Reserved for resource capacity, whose XML contract also permits positive infinity.
+    internal void SetUnboundedCapacityPeriod(int period) =>
+        SetPeriodValue(period, double.PositiveInfinity);
+
+    private void SetPeriodValue(int period, double value)
+    {
+        int index = ConvertPeriodToIndex(period);
+        if (_values[index].Equals(value))
+        {
+            return;
+        }
+
+        _values[index] = value;
+        OnPropertyChanged(nameof(Values));
+        OnPropertyChanged("Item[]");
     }
 
     /// <summary>

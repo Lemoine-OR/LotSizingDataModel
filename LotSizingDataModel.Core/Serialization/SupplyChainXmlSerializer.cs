@@ -284,7 +284,7 @@ public sealed class SupplyChainXmlSerializer
             DtdProcessing = DtdProcessing.Prohibit,
             XmlResolver = null,
             IgnoreComments = true,
-            IgnoreProcessingInstructions = true,
+            IgnoreProcessingInstructions = false,
             CloseInput = false  // Keep the stream open after reading.
         };
 

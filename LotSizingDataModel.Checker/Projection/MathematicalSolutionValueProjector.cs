@@ -37,6 +37,7 @@ public sealed class MathematicalSolutionValueProjector :
         ArgumentNullException.ThrowIfNull(solution);
 
         model.EnsureValid();
+        var fleetByKey = solution.PhysicalFleetDecisions.ToLookup(decision => decision.DomainKey, StringComparer.Ordinal);
 
         var result =
             new MathematicalSolutionProjectionResult();
@@ -58,10 +59,14 @@ public sealed class MathematicalSolutionValueProjector :
                     MathematicalDomainKey.Parse(
                         variable.DomainKey);
 
-                double value =
-                    ResolveValue(
-                        solution,
-                        domainKey);
+                double value = domainKey.Category switch
+                {
+                    MathematicalDecisionCategory.AuxiliaryProductionFamilySetup =>
+                        ResolveFamilySetup(model, solution, variable.Id, domainKey),
+                    MathematicalDecisionCategory.PhysicalFleet =>
+                        fleetByKey[domainKey.ToString()].SingleOrDefault()?.VehicleCount ?? 0,
+                    _ => ResolveValue(solution, domainKey)
+                };
 
                 result.AddValue(
                     variable.Id,
@@ -85,6 +90,24 @@ public sealed class MathematicalSolutionValueProjector :
         }
 
         return result;
+    }
+
+    private static double ResolveFamilySetup(
+        MathematicalModel model, LotSizingSolution solution, int variableId, MathematicalDomainKey key)
+    {
+        var familyId = key.GetRequiredInt32(MathematicalDomainKeySegment.SetupFamily);
+        var period = GetPeriod(key);
+        var prefix = $"productionFamilySetupLink_f{familyId}_r";
+        var suffix = $"_t{period}";
+        var memberIds = model.Constraints.Where(row =>
+                row.IsEnabled && row.Name.StartsWith(prefix, StringComparison.Ordinal) &&
+                row.Name.EndsWith(suffix, StringComparison.Ordinal) &&
+                row.LeftHandSide.Terms.Any(term => term.VariableId == variableId && term.Coefficient < 0))
+            .SelectMany(row => row.LeftHandSide.Terms)
+            .Where(term => term.Coefficient > 0)
+            .Select(term => term.VariableId).ToHashSet();
+        return model.Variables.Where(variable => memberIds.Contains(variable.Id))
+            .Any(variable => ResolveValue(solution, MathematicalDomainKey.Parse(variable.DomainKey!)) > 0) ? 1.0 : 0.0;
     }
 
     private static double ResolveValue(

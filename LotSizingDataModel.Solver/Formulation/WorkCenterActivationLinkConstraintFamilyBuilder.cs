@@ -32,8 +32,7 @@ public sealed class WorkCenterActivationLinkConstraintFamilyBuilder :
             StandardFormulationResourceEnumerator
                 .EnumerateWorkCenters(instance.SupplyChain)
                 .Any(entry =>
-                    entry.WorkCenter.FixedUsageCost is not null &&
-                    entry.WorkCenter.CapacityConstraint is not null);
+                    entry.WorkCenter.FixedUsageCost is not null);
     }
 
     /// <summary>Builds work-center activation-link constraints.</summary>
@@ -44,12 +43,12 @@ public sealed class WorkCenterActivationLinkConstraintFamilyBuilder :
         CancellationToken cancellationToken)
     {
         var queries = new SupplyChainQueries(instance.SupplyChain);
+        var estimator = new GenericProductionSetupBigMEstimator();
 
         foreach (var entry in StandardFormulationResourceEnumerator
                      .EnumerateWorkCenters(instance.SupplyChain))
         {
-            if (entry.WorkCenter.FixedUsageCost is null ||
-                entry.WorkCenter.CapacityConstraint is null)
+            if (entry.WorkCenter.FixedUsageCost is null)
             {
                 continue;
             }
@@ -58,7 +57,15 @@ public sealed class WorkCenterActivationLinkConstraintFamilyBuilder :
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
+                var maximum = entry.WorkCenter.GetProductionCapacity(period);
+
                 var expression = new LinearExpressionBuilder();
+                var activation = context.GetVariable(new MathematicalDomainKeyBuilder(
+                        MathematicalDecisionCategory.WorkCenterActivation)
+                    .Add(MathematicalDomainKeySegment.Plant, entry.PlantId)
+                    .Add(MathematicalDomainKeySegment.WorkCenter, entry.WorkCenter.Id)
+                    .Add(MathematicalDomainKeySegment.Period, period)
+                    .Build());
 
                 foreach (ProductionRouting routing
                          in instance.SupplyChain.ProductionRoutings)
@@ -78,27 +85,28 @@ public sealed class WorkCenterActivationLinkConstraintFamilyBuilder :
                             routing.ItemId,
                             reference);
 
-                    expression.Add(
-                        context.GetVariable(
-                            StandardFormulationVariableKeyFactory
-                                .CreateProductionKey(routing.Id, period)),
-                        characteristic.UnitCapacityConsumption?[period] ?? 1.0);
+                    var production = context.GetVariable(
+                        StandardFormulationVariableKeyFactory.CreateProductionKey(routing.Id, period));
+                    var unitLoad = characteristic.UnitCapacityConsumption?[period] ?? 1.0;
+                    if (maximum.HasValue && unitLoad > 0)
+                    {
+                        expression.Add(production, unitLoad);
+                    }
+                    else
+                    {
+                        var bound = estimator.Estimate(instance, routing, period, options);
+                        AddConstraint(context,
+                            $"workCenterActivationQuantity_p{entry.PlantId}_w{entry.WorkCenter.Id}_r{routing.Id}_t{period}",
+                            new LinearExpressionBuilder().Add(production).Subtract(activation, bound.Value).Build(),
+                            MathematicalConstraintSense.LessThanOrEqual, 0.0,
+                            description: $"Production requires activation. Big-M={bound.Value:G17}. {bound.Source}");
+                    }
                 }
 
-                string activationKey =
-                    new MathematicalDomainKeyBuilder(
-                        MathematicalDecisionCategory.WorkCenterActivation)
-                        .Add(MathematicalDomainKeySegment.Plant, entry.PlantId)
-                        .Add(
-                            MathematicalDomainKeySegment.WorkCenter,
-                            entry.WorkCenter.Id)
-                        .Add(MathematicalDomainKeySegment.Period, period)
-                        .Build();
+                if (maximum is not double limit)
+                    continue;
 
-                expression.Subtract(
-                    context.GetVariable(activationKey),
-                    entry.WorkCenter.CapacityConstraint[period]);
-
+                expression.Subtract(activation, limit);
                 AddConstraint(
                     context,
                     $"workCenterActivationLink_p{entry.PlantId}" +

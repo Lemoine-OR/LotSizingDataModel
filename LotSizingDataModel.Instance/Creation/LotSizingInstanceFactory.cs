@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -528,9 +528,7 @@ public static class LotSizingInstanceFactory
         SerializeSupplyChainForFingerprint(
             SupplyChain supplyChain)
     {
-        var serializer =
-            new XmlSerializer(
-                typeof(SupplyChain));
+        var serializer = new XmlSerializer(typeof(SupplyChain));
 
         var namespaces =
             new XmlSerializerNamespaces();

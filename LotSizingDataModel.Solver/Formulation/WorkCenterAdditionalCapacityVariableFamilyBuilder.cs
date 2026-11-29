@@ -73,7 +73,8 @@ public sealed class WorkCenterAdditionalCapacityVariableFamilyBuilder :
                 cancellationToken.ThrowIfCancellationRequested();
 
                 double upperBound =
-                    entry.WorkCenter.AdditionalCapacity[period];
+                    entry.WorkCenter.GetProductionCapacity(period) > 0
+                        ? entry.WorkCenter.AdditionalCapacity[period] : 0;
 
                 if (IsStructurallyZero(
                         upperBound,

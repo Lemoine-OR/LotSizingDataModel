@@ -64,6 +64,9 @@ public sealed class WarehouseActivationLinkConstraintFamilyBuilder :
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
+                var maximum = entry.Warehouse.GetStorageCapacity(period)
+                    ?? throw new InvalidOperationException("Warehouse activation requires a finite capacity in every period.");
+
                 var expression = new LinearExpressionBuilder();
 
                 foreach (Inventory inventory in instance.SupplyChain.Inventories)
@@ -101,7 +104,7 @@ public sealed class WarehouseActivationLinkConstraintFamilyBuilder :
 
                 expression.Subtract(
                     context.GetVariable(activationKey),
-                    entry.Warehouse.CapacityConstraint[period]);
+                    maximum);
 
                 AddConstraint(
                     context,

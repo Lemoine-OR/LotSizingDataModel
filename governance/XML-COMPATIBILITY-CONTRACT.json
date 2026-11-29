@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "contractVersion": "2.0",
-  "stableLine": "2.0.x",
+  "stableLine": "2.1.x",
   "compatibilityPolicy": "backward-compatible-additive-with-explicit-breaking-review",
   "instance": {
     "rootElement": "lotSizingInstance",

@@ -1,3 +1,4 @@
+using System.Linq;
 using LotSizingDataModel.Core.DecisionModel.Objectives;
 using LotSizingDataModel.Core.DecisionModel.Scheduling;
 using LotSizingDataModel.Core.Relationships;
@@ -40,7 +41,8 @@ public sealed class GlspSchedulingApplicabilityService
 
         var capacityConstraint=wc.CapacityConstraint;
         if(capacityConstraint is null ||
-           capacityConstraint.PlanningHorizon!=instance.PlanningHorizon) return false;
+           capacityConstraint.PlanningHorizon!=instance.PlanningHorizon ||
+           capacityConstraint.Values.Any(double.IsPositiveInfinity)) return false;
 
         if(wc.AdditionalCapacity is not null &&
            wc.AdditionalCapacity.PlanningHorizon!=instance.PlanningHorizon) return false;

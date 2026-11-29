@@ -430,6 +430,26 @@ public sealed class SupplyChainValidator
                 "work center",
                 issues);
 
+            if (plant.ManufacturedItemIdsSpecified)
+            {
+                var seenItemIds = new HashSet<int>();
+                for (int index = 0; index < plant.ManufacturedItemIds.Count; index++)
+                {
+                    int itemId = plant.ManufacturedItemIds[index];
+                    string path = $"{plantPath}.manufacturedItemIds[{index}]";
+                    if (itemId <= 0 || !ItemExists(supplyChain, itemId))
+                    {
+                        AddError(issues, "PHY002", path,
+                            $"Manufactured item {itemId} must identify an existing item.");
+                    }
+                    else if (!seenItemIds.Add(itemId))
+                    {
+                        AddError(issues, "PHY003", path,
+                            $"Manufactured item {itemId} is declared more than once.");
+                    }
+                }
+            }
+
             ValidateWarehouseDecisionModel(
                 plant.Warehouse,
                 plantPath + ".warehouse",
@@ -466,6 +486,7 @@ public sealed class SupplyChainValidator
                 "supplyChain.transportResources" +
                 $"[id={resource.Id}]";
 
+            ValidatePhysicalFleet(supplyChain, resource.PhysicalFleet, path + ".physicalFleet", issues);
             ValidateTransportResourceDecisionModel(
                 resource,
                 path,
@@ -497,6 +518,36 @@ public sealed class SupplyChainValidator
         }
         if (supplyChain.TransportFormatVersion != 2)
             AddError(issues, "TRN008", "supplyChain.transportFormatVersion", "Unsupported transport format version.");
+    }
+
+    private static void ValidatePhysicalFleet(SupplyChain chain, PhysicalTransportFleet? fleet, string path, ICollection<ValidationIssue> issues)
+    {
+        if (fleet is null)
+            return;
+
+        if (fleet.VehicleCount <= 0 || fleet.CapacityPerVehicle <= 0)
+            AddError(issues, "FLEET001", path, "Le nombre de véhicules et la capacité unitaire doivent être positifs.");
+
+        var sites = new HashSet<string>(StringComparer.Ordinal);
+        long total = 0;
+        foreach (var row in fleet.InitialAllocation)
+        {
+            if (row is null || row.Count <= 0 || ResolveWarehouse(chain, row.Warehouse) is null ||
+                !sites.Add(WarehouseKey(row.Warehouse)))
+                AddError(issues, "FLEET002", path, "Utilisez des entrepôts existants et distincts pour la répartition initiale.");
+            total += row?.Count ?? 0;
+        }
+        if (total != fleet.VehicleCount)
+            AddError(issues, "FLEET003", path, "Le total de la répartition initiale doit égaler la taille de la flotte.");
+
+        var movements = new HashSet<(string, string)>();
+        foreach (var row in fleet.EmptyMovements)
+        {
+            if (row is null || row.Duration <= 0 || row.CostPerVehicle < 0 || SameWarehouse(row.Origin, row.Destination) ||
+                ResolveWarehouse(chain, row.Origin) is null || ResolveWarehouse(chain, row.Destination) is null ||
+                !movements.Add((WarehouseKey(row.Origin), WarehouseKey(row.Destination))))
+                AddError(issues, "FLEET004", path, "Chaque déplacement à vide doit relier deux entrepôts distincts, avec une durée positive et sans doublon.");
+        }
     }
 
     /// <summary>Advisory transport readiness diagnostics, independent of structural validity.</summary>
@@ -570,6 +621,13 @@ public sealed class SupplyChainValidator
                     "ROU004",
                     path + ".plantId",
                     $"Plant {routing.PlantId} does not exist.");
+            }
+
+            if (plant is not null && plant.ManufacturedItemIdsSpecified &&
+                !plant.ManufacturedItemIds.Contains(routing.ItemId))
+            {
+                AddError(issues, "ROU011", path + ".itemId",
+                    $"Item {routing.ItemId} is not declared as manufactured by plant {routing.PlantId}.");
             }
 
             if (routing.LeadTime < 0)
@@ -731,20 +789,6 @@ public sealed class SupplyChainValidator
                     path + ".workCenter",
                     "The referenced work center does not exist.");
             }
-            else if (
-                characteristic
-                    .RequiresCapacityConstrainedWorkCenter &&
-                workCenter.CapacityConstraint is null)
-            {
-                AddError(
-                    issues,
-                    "PRD005",
-                    path,
-                    "Unit-capacity consumption or setup time is " +
-                    "defined, but the referenced work center has " +
-                    "no capacity constraint.");
-            }
-
             ValidatePlanningHorizon(
                 path,
                 characteristic.HasDecisionParameters,

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "contractVersion": "2.0",
   "stability": "stable",
-  "stableLine": "2.0.x",
+  "stableLine": "2.1.x",
   "uiPolicy": "out-of-scope-separate-downstream-project",
   "downstreamDependencyDirection": "downstream-projects -> LotSizingDataModel",
   "criticalPublicTypes": [

@@ -215,4 +215,57 @@ public sealed class TransportAssignmentFormulationTests
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Build(chain));
         Assert.Contains("Invalid transport structure", error.Message);
     }
+
+    [Fact]
+    public async Task LilleNantesFleet_RespectsDirectedTravelTimesAndEmptyCosts()
+    {
+        var chain = new SupplyChain(8);
+        chain.AddItem(new Item(1, "Palette", 0));
+        var names = new[] { "Stock Lille", "Hub Centre", "Stock Nantes", "Hub Ouest" };
+        for (var i = 0; i < names.Length; i++)
+        {
+            chain.AddStandaloneWarehouse(new StandaloneWarehouse(i + 1, names[i]));
+            chain.AddInventory(new Inventory(1, W(i + 1), i == 0 ? 45 : 0));
+        }
+        chain.AddTransportResource(new TransportResource(1, "Camions longue distance")
+        {
+            PhysicalFleet = new PhysicalTransportFleet
+            {
+                VehicleCount = 2, CapacityPerVehicle = 20,
+                InitialAllocation = [new() { Warehouse = W(1), Count = 1 }, new() { Warehouse = W(3), Count = 1 }],
+                EmptyMovements = [
+                    new() { Origin = W(2), Destination = W(1), Duration = 1 },
+                    new() { Origin = W(2), Destination = W(3), Duration = 3, CostPerVehicle = 12 }
+                ]
+            }
+        });
+        chain.AddTransportCharacteristic(new TransportCharacteristic(1, 1));
+        chain.AddTransportLane(new TransportLane(10, W(1), W(2)));
+        chain.AddTransportLane(new TransportLane(20, W(3), W(4)));
+        chain.AddTransportAssignment(new TransportAssignment(10, 1, 1));
+        chain.AddTransportAssignment(new TransportAssignment(20, 1, 3));
+
+        var model = await Build(chain);
+        var loaded = Variable("loaded_l10_t1");
+        var back = Variable("empty_0_2_0_1_t2");
+        var reposition = Variable("empty_0_2_0_3_t2");
+        Assert.Equal(MathematicalVariableType.Integer, loaded.VariableType);
+        Assert.Equal(1, Constraint("available_0_1_t1").RightHandSide);
+        Assert.Equal(1, Constraint("available_0_3_t1").RightHandSide);
+        Assert.Contains(Constraint("available_0_1_t1").LeftHandSide.Terms, t => t.VariableId == loaded.Id && t.Coefficient == 1);
+        var load = Constraint("load_l10_t1");
+        Assert.Contains(load.LeftHandSide.Terms, t => t.VariableId == loaded.Id && t.Coefficient == -20);
+        Assert.Contains(load.LeftHandSide.Terms, t => t.VariableId == Departure(model, 1, 2, 1).Id && t.Coefficient == 1);
+        Assert.True(25 - 20 > load.RightHandSide);
+        Assert.Contains(Constraint("available_0_2_t2").LeftHandSide.Terms, t => t.VariableId == loaded.Id && t.Coefficient == -1);
+        Assert.Contains(Constraint("available_0_1_t3").LeftHandSide.Terms, t => t.VariableId == back.Id && t.Coefficient == -1);
+        Assert.DoesNotContain(Constraint("available_0_3_t4").LeftHandSide.Terms, t => t.VariableId == reposition.Id);
+        Assert.Contains(Constraint("available_0_3_t5").LeftHandSide.Terms, t => t.VariableId == reposition.Id && t.Coefficient == -1);
+        Assert.Equal(12, Assert.Single(model.Objective.Expression.Terms, t => t.VariableId == reposition.Id).Coefficient);
+        Assert.DoesNotContain(model.Objective.Expression.Terms, t => t.VariableId == back.Id);
+        Assert.DoesNotContain(model.Variables, v => v.Name.StartsWith("fleet_r1_empty_0_3_0_2_"));
+
+        MathematicalVariable Variable(string name) => Assert.Single(model.Variables, v => v.Name == "fleet_r1_" + name);
+        LinearConstraint Constraint(string name) => Assert.Single(model.Constraints, c => c.Name == "fleet_r1_" + name);
+    }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using LotSizingDataModel.Core.Indexing;
@@ -134,6 +134,8 @@ public sealed class ResourceLoadAnalyzer
                     itemSpecificAdditionalCapacity: null));
         }
 
+        double? productionCapacity = workCenter.GetProductionCapacity(period);
+
         return CreateReport(
             ResourceLoadKind.Production,
             resourceKey:
@@ -142,12 +144,9 @@ public sealed class ResourceLoadAnalyzer
             resourceName: workCenter.Name,
             period,
             itemLoads,
-            globalRegularCapacity:
-                workCenter.CapacityConstraint
-                    ?.GetMaximumCapacity(period),
-            globalAdditionalCapacity:
-                workCenter.AdditionalCapacity
-                    ?.GetMaximumAdditionalCapacity(period));
+            globalRegularCapacity: productionCapacity,
+            globalAdditionalCapacity: productionCapacity > 0
+                ? workCenter.AdditionalCapacity?.GetMaximumAdditionalCapacity(period) : null);
     }
 
     #endregion
@@ -217,6 +216,8 @@ public sealed class ResourceLoadAnalyzer
                                 period)));
         }
 
+        double? storageCapacity = warehouse.GetStorageCapacity(period);
+
         return CreateReport(
             ResourceLoadKind.Storage,
             resourceKey:
@@ -226,11 +227,9 @@ public sealed class ResourceLoadAnalyzer
             period,
             itemLoads,
             globalRegularCapacity:
-                warehouse.CapacityConstraint
-                    ?.GetMaximumCapacity(period),
-            globalAdditionalCapacity:
-                warehouse.AdditionalCapacity
-                    ?.GetMaximumAdditionalCapacity(period));
+                storageCapacity,
+            globalAdditionalCapacity: storageCapacity.HasValue
+                ? warehouse.AdditionalCapacity?.GetMaximumAdditionalCapacity(period) : null);
     }
 
     #endregion
