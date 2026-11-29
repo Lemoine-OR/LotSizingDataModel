@@ -40,8 +40,7 @@ jobs:
       - name: Install Graphviz
         shell: pwsh
         run: |
-          choco install graphviz -y --no-progress
-          cmd /c "dot -V 2>&1"
+          ./tools/Install-Graphviz.ps1
 
       - name: Install verified official Doxygen 1.17.0
         shell: pwsh
