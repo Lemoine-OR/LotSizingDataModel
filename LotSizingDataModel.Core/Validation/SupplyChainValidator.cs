@@ -999,7 +999,7 @@ public sealed class SupplyChainValidator
             bool hasApplicableCapacity =
                 characteristic.CapacityConstraint is not null ||
                 resource?.CapacityConstraint is not null ||
-                resource?.PhysicalFleet is not null;
+                (resource?.PhysicalFleet is not null && characteristic.SetupTime is null);
 
             if (resource?.PhysicalFleet is not null &&
                 characteristic.UnitCapacityConsumption is { } consumption &&
