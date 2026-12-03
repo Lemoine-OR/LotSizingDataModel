@@ -1,7 +1,11 @@
+using LotSizingDataModel.Core;
+using LotSizingDataModel.Core.DecisionModel.Finance;
+using LotSizingDataModel.Core.LogicalModel;
 using LotSizingDataModel.Instance.Classification;
 using LotSizingDataModel.Instance.Common;
 using LotSizingDataModel.Instance.Descriptors;
 using LotSizingDataModel.Instance.ProblemClasses;
+using LotSizingDataModel.Instance.Notation;
 using LotSizingDataModel.Instance.Scientific;
 
 namespace LotSizingDataModel.Instance.Tests.Scientific;
@@ -149,6 +153,45 @@ public sealed class ScientificClassificationEngineTests
             result.Diagnostics,
             diagnostic =>
                 diagnostic.Code == "LSDM-SCI-010");
+    }
+
+    [Theory]
+    [InlineData(UniversalNotationScheme.ExtendedVersion)]
+    [InlineData(UniversalNotationScheme.StructuredVersion)]
+    public void ExtendedDeclaration_UsesInstanceFeaturesAndRetainsVersionOneByDefault(string version)
+    {
+        var chain = new SupplyChain(3);
+        chain.Items.Add(new Item(1, "Article", 0));
+        var cash = new CashFlowPolicy { EnforceMinimumCashBalance = true };
+        cash.ResizeTimeSeries(chain.PlanningHorizon);
+        chain.CashFlowPolicy = cash;
+        var instance = new LotSizingInstance(chain, name: "Budget");
+
+        var baseline = _engine.Analyze(instance);
+        Assert.Equal(UniversalNotationScheme.CurrentVersion, baseline.DetectedNotation!.SchemeVersion);
+        Assert.DoesNotContain("Cash", baseline.DetectedNotationText);
+
+        var notation = UniversalNotationScheme.Extend(baseline.DetectedNotation, instance, version).Render();
+        var request = new ScientificClassificationRequest(notation)
+        {
+            NotationSchemeVersion = version
+        };
+        var detected = _engine.Analyze(instance, request);
+        Assert.Equal(version, detected.DetectedNotation!.SchemeVersion);
+        Assert.Contains("Cash:Min", detected.DetectedNotationText);
+        Assert.Equal(ScientificNotationComparisonKind.Exact, detected.NotationComparison.Kind);
+
+        chain.CashFlowPolicy = null;
+        var contradicted = _engine.Analyze(instance, request);
+        Assert.Equal(ScientificNotationComparisonKind.Contradiction, contradicted.NotationComparison.Kind);
+
+        var descriptorOnly = _engine.Analyze(baseline.Descriptor!, request);
+        Assert.Equal(ScientificNotationComparisonKind.Incomplete, descriptorOnly.NotationComparison.Kind);
+        if (version == UniversalNotationScheme.StructuredVersion)
+            Assert.Equal(version, descriptorOnly.DetectedNotation!.SchemeVersion);
+
+        var legacy = _engine.Analyze(instance, new ScientificClassificationRequest(notation));
+        Assert.Equal(ScientificNotationComparisonKind.InvalidDeclaredNotation, legacy.NotationComparison.Kind);
     }
 
     [Fact]

@@ -124,6 +124,19 @@ public sealed class UniversalNotationMatcher
                 descriptor,
                 actualDerivedSemantics);
 
+        if (specification.Notation.SchemeVersion == UniversalNotationScheme.StructuredVersion)
+            generated = new UniversalLotSizingNotation(generated.Alpha, generated.Beta, generated.Gamma,
+                UniversalNotationScheme.StructuredVersion);
+
+        return MatchDetectedNotation(generated, specification, actualDerivedSemantics, extendedFeaturesKnown: false);
+    }
+
+    internal UniversalNotationMatchResult MatchDetectedNotation(
+        UniversalLotSizingNotation generated,
+        UniversalProblemSpecification specification,
+        UniversalDerivedSemantics actualDerivedSemantics,
+        bool extendedFeaturesKnown)
+    {
         string generatedText =
             generated.Render();
 
@@ -139,6 +152,7 @@ public sealed class UniversalNotationMatcher
             generated.Beta,
             specification.Notation.Beta,
             actualDerivedSemantics,
+            extendedFeaturesKnown,
             issues);
 
         MatchGamma(
@@ -159,6 +173,8 @@ public sealed class UniversalNotationMatcher
                 UniversalNotationMatchKind.Incomplete;
         }
         else if (
+            generated.SchemeVersion == specification.Notation.SchemeVersion &&
+            (!UniversalNotationScheme.SupportsExtendedFeatures(generated.SchemeVersion) || extendedFeaturesKnown) &&
             string.Equals(
                 generatedText,
                 specification.CanonicalText,
@@ -392,13 +408,24 @@ public sealed class UniversalNotationMatcher
         UniversalNotationBeta actual,
         UniversalNotationBeta expected,
         UniversalDerivedSemantics actualDerivedSemantics,
+        bool extendedFeaturesKnown,
         ICollection<UniversalNotationMatchIssue> issues)
     {
         foreach (
             UniversalNotationFeature requiredFeature
             in expected.Features)
         {
-            if (!actual.Contains(requiredFeature))
+            if (!extendedFeaturesKnown && UniversalNotationScheme.RequiresExtendedVersion(requiredFeature))
+            {
+                AddIncomplete(
+                    issues,
+                    "LSDM-MATCH-035",
+                    "beta.features",
+                    requiredFeature.ToString(),
+                    "Unknown",
+                    "The required extended feature cannot be determined without instance data.");
+            }
+            else if (!actual.Contains(requiredFeature))
             {
                 AddContradiction(
                     issues,
@@ -406,7 +433,7 @@ public sealed class UniversalNotationMatcher
                     "beta.features",
                     requiredFeature.ToString(),
                     "Absent",
-                    "A required beta feature is not present in the descriptor.");
+                    "A required beta feature is not present in the detected notation.");
             }
         }
 

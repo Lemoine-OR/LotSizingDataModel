@@ -7,6 +7,25 @@ The LotSizingDataModel universal notation is a versioned three-field scheme:
 It is inspired by the role played by Graham-style notation in scheduling, but
 is designed for lot-sizing, lot-sizing+scheduling and supply-chain extensions.
 
+
+## Structured beta in scheme v3
+
+Scheme v3 keeps the three fields. Beta is now expressed as groups of canonical
+tokens, for example:
+
+`1,SL,Net:UNK | Demand[Dem,Det,TP:Dem=C];Transport[Fleet];Finance[Cash,Cash:Min];Capacity[Cap:P] | Obj:Econ`
+
+A semicolon separates groups, a comma separates tokens within a group, and an
+empty beta is rendered as `None`. The renderer omits empty groups and uses a
+stable group order. Transport includes physical fleets (`Fleet`), empty trips
+(`Fleet:Empty`) and their costs (`Fleet:EmptyCost`). Finance includes cash flow
+(`Cash`) and minimum cash balance (`Cash:Min`). Capacity includes mixed
+period-by-period limits (`Cap:Mix`). Scheduling includes confirmed operation
+order (`Route:Seq`).
+
+Schemes v1 and v2 retain their flat beta representation. Use the declared
+scheme when parsing or comparing a notation from an existing instance. The
+grouped representation classifies the instance and adds no solver constraints.
 ## Alpha — structure/environment
 
 Canonical examples:

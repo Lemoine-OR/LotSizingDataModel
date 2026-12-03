@@ -4,7 +4,7 @@ using LotSizingDataModel.Instance.Descriptors.Network;
 namespace LotSizingDataModel.Instance.Notation;
 
 /// <summary>
-/// Parses and canonicalizes notation scheme version 1.
+/// Parses and canonicalizes the selected universal notation scheme.
 /// </summary>
 public sealed class UniversalNotationParser
 {
@@ -43,7 +43,9 @@ public sealed class UniversalNotationParser
 
         return new UniversalLotSizingNotation(
             ParseAlpha(sections[0]),
-            ParseBeta(sections[1]),
+            version == UniversalNotationScheme.StructuredVersion
+                ? ParseStructuredBeta(sections[1])
+                : ParseBeta(sections[1], version),
             ParseGamma(sections[2]),
             version);
     }
@@ -358,8 +360,45 @@ public sealed class UniversalNotationParser
         };
     }
 
+    private static UniversalNotationBeta ParseStructuredBeta(string section)
+    {
+        if (section.Equals("None", StringComparison.OrdinalIgnoreCase))
+            return new UniversalNotationBeta();
+
+        var features = new List<UniversalNotationFeature>();
+        var qualifiers = new List<UniversalTemporalQualifier>();
+        var conditions = new List<UniversalSemanticCondition>();
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var group in section.Split(';', StringSplitOptions.TrimEntries))
+        {
+            var open = group.IndexOf('[');
+            if (open <= 0 || !group.EndsWith(']'))
+                throw new FormatException($"Invalid structured beta group '{group}'.");
+
+            var key = group[..open].Trim();
+            var content = group[(open + 1)..^1];
+            if (!keys.Add(key))
+                throw new FormatException($"Duplicate structured beta group '{key}'.");
+            if (content.Split(',', StringSplitOptions.TrimEntries)
+                .Any(token => token.Length == 0 || token.Equals("None", StringComparison.OrdinalIgnoreCase)))
+                throw new FormatException($"Structured beta group '{key}' requires non-empty tokens.");
+
+            var beta = ParseBeta(content, UniversalNotationScheme.StructuredVersion);
+            var expected = UniversalNotationRenderer.GroupBeta(beta);
+            if (expected.Count != 1 || !expected[0].Key.Equals(key, StringComparison.OrdinalIgnoreCase))
+                throw new FormatException($"Structured beta group '{key}' contains tokens from another group.");
+
+            features.AddRange(beta.Features);
+            qualifiers.AddRange(beta.TemporalQualifiers);
+            conditions.AddRange(beta.SemanticConditions);
+        }
+
+        return new UniversalNotationBeta(features, qualifiers, conditions);
+    }
+
     private static UniversalNotationBeta ParseBeta(
-        string section)
+        string section, string version)
     {
         if (
             section.Equals(
@@ -418,6 +457,8 @@ public sealed class UniversalNotationParser
                     $"Unknown beta token '{token}'.");
             }
 
+            if (!UniversalNotationScheme.SupportsExtendedFeatures(version) && UniversalNotationScheme.RequiresExtendedVersion(feature))
+                throw new FormatException($"Beta token '{token}' requires notation scheme 2 or later.");
             features.Add(feature);
         }
 

@@ -49,4 +49,18 @@ public sealed class ScientificClassificationRequest
     public UniversalDerivedSemantics DerivedSemantics { get; }
 
     public double NumericalTolerance { get; }
+
+    private readonly string _notationSchemeVersion = UniversalNotationScheme.CurrentVersion;
+
+    /// <summary>
+    /// Gets the notation scheme used for detection and declared comparison.
+    /// Extended features require an instance to be analyzed.
+    /// </summary>
+    public string NotationSchemeVersion
+    {
+        get => _notationSchemeVersion;
+        init => _notationSchemeVersion = UniversalNotationScheme.IsSupported(value)
+            ? value
+            : throw new NotSupportedException($"Universal notation scheme version '{value}' is not supported.");
+    }
 }

@@ -3,18 +3,21 @@ using LotSizingDataModel.Instance.Descriptors.Network;
 namespace LotSizingDataModel.Instance.Notation;
 
 /// <summary>
-/// Renders the canonical text form of notation scheme version 1.
+/// Renders the canonical text form of the selected notation scheme.
 /// </summary>
-public static class UniversalNotationRenderer
+public static partial class UniversalNotationRenderer
 {
     public static string Render(
         UniversalLotSizingNotation notation)
     {
         ArgumentNullException.ThrowIfNull(notation);
 
+        var beta = notation.SchemeVersion == UniversalNotationScheme.StructuredVersion
+            ? RenderStructuredBeta(notation.Beta)
+            : RenderBeta(notation.Beta);
         return
             $"{RenderAlpha(notation.Alpha)} | " +
-            $"{RenderBeta(notation.Beta)} | " +
+            $"{beta} | " +
             $"{RenderGamma(notation.Gamma)}";
     }
 

@@ -169,6 +169,8 @@ public sealed class UniversalLotSizingNotation
                 $"Universal notation scheme version '{SchemeVersion}' " +
                 "is not supported.");
         }
+        if (!UniversalNotationScheme.SupportsExtendedFeatures(SchemeVersion) && Beta.Features.Any(UniversalNotationScheme.RequiresExtendedVersion))
+            throw new ArgumentException("Extended beta features require notation scheme 2 or later.", nameof(beta));
     }
 
     public string SchemeVersion { get; }

@@ -80,7 +80,15 @@ internal static class UniversalNotationTokenCatalog
                 [UniversalNotationFeature.SetupCarryOverForbidden] = "SCO:0",
                 [UniversalNotationFeature.GroupingConstraint] = "Group",
                 [UniversalNotationFeature.ProductionSetupFamily] = "SetupFam",
-                [UniversalNotationFeature.ProductionSetupFamilyTime] = "SetupFamT"
+                [UniversalNotationFeature.ProductionSetupFamilyTime] = "SetupFamT",
+                [UniversalNotationFeature.PhysicalFleet] = "Fleet",
+                [UniversalNotationFeature.EmptyFleetMovement] = "Fleet:Empty",
+                [UniversalNotationFeature.EmptyFleetMovementCost] = "Fleet:EmptyCost",
+                [UniversalNotationFeature.CashFlow] = "Cash",
+                [UniversalNotationFeature.MinimumCashBalance] = "Cash:Min",
+                [UniversalNotationFeature.ConfirmedOperationOrder] = "Route:Seq",
+                [UniversalNotationFeature.ClosedLoopReturns] = "Returns",
+                [UniversalNotationFeature.MixedCapacityLimits] = "Cap:Mix"
             };
 
     private static readonly IReadOnlyDictionary<

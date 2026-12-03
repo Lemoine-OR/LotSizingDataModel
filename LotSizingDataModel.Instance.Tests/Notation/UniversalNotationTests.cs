@@ -16,7 +16,68 @@ public sealed class UniversalNotationTests
         Assert.Equal("LSDM", UniversalNotationScheme.Id);
         Assert.Equal("1", UniversalNotationScheme.CurrentVersion);
         Assert.True(UniversalNotationScheme.IsSupported("1"));
-        Assert.False(UniversalNotationScheme.IsSupported("2"));
+        Assert.Equal("2", UniversalNotationScheme.ExtendedVersion);
+        Assert.True(UniversalNotationScheme.IsSupported("2"));
+        Assert.Equal("3", UniversalNotationScheme.StructuredVersion);
+        Assert.True(UniversalNotationScheme.IsSupported("3"));
+        Assert.False(UniversalNotationScheme.IsSupported("4"));
+    }
+
+    [Fact]
+    public void ExtendedTokens_RoundTripOnlyUnderSchemeTwo()
+    {
+        const string text =
+            "1,SL,Net:UNK | Fleet,Fleet:Empty,Fleet:EmptyCost,Cash,Cash:Min,Route:Seq,Returns,Cap:Mix | Obj:Econ";
+        var parser = new UniversalNotationParser();
+
+        var notation = parser.Parse(text, UniversalNotationScheme.ExtendedVersion);
+
+        Assert.Equal(UniversalNotationScheme.ExtendedVersion, notation.SchemeVersion);
+        Assert.Equal(text, notation.Render());
+        Assert.Throws<FormatException>(() => parser.Parse(text));
+    }
+
+    [Fact]
+    public void StructuredBeta_RoundTripsGroupsInCanonicalOrder()
+    {
+        const string input =
+            "1,SL,Net:UNK | finance[Cash:Min,Cash]; demand[TP:Dem=C,Det,Dem]; capacity[Cap:P]; transport[Fleet] | Obj:Econ";
+        const string canonical =
+            "1,SL,Net:UNK | Demand[Dem,Det,TP:Dem=C];Transport[Fleet];Finance[Cash,Cash:Min];Capacity[Cap:P] | Obj:Econ";
+        var parser = new UniversalNotationParser();
+
+        var notation = parser.Parse(input, UniversalNotationScheme.StructuredVersion);
+        var groups = UniversalNotationRenderer.GroupBeta(notation.Beta);
+
+        Assert.Equal(canonical, notation.Render());
+        Assert.Equal(canonical, parser.Canonicalize(canonical, UniversalNotationScheme.StructuredVersion));
+        Assert.Equal(new[] { "Demand", "Transport", "Finance", "Capacity" }, groups.Select(group => group.Key));
+        Assert.Equal(new[] { "Dem", "Det", "TP:Dem=C" }, groups[0].Tokens);
+        Assert.Throws<FormatException>(() => parser.Parse(canonical, UniversalNotationScheme.ExtendedVersion));
+    }
+
+    [Theory]
+    [InlineData("Demand[Fleet]")]
+    [InlineData("Demand[Dem];demand[Det]")]
+    [InlineData("Demand[]")]
+    [InlineData("Demand[None,Dem]")]
+    [InlineData("Unknown[Dem]")]
+    [InlineData("Dem,Fleet")]
+    public void StructuredBeta_RejectsInvalidGroups(string beta)
+    {
+        var parser = new UniversalNotationParser();
+        Assert.Throws<FormatException>(() =>
+            parser.Parse($"1,SL,Net:UNK | {beta} | Obj:Econ", UniversalNotationScheme.StructuredVersion));
+    }
+
+    [Fact]
+    public void StructuredBeta_EmptyBetaKeepsNone()
+    {
+        const string text = "1,SL,Net:UNK | None | Obj:Econ";
+        var parser = new UniversalNotationParser();
+        var notation = parser.Parse(text, UniversalNotationScheme.StructuredVersion);
+        Assert.Equal(text, notation.Render());
+        Assert.Empty(UniversalNotationRenderer.GroupBeta(notation.Beta));
     }
 
     [Fact]

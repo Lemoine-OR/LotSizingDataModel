@@ -103,5 +103,13 @@ public enum UniversalNotationFeature
     SetupCarryOverForbidden = 101,
     GroupingConstraint = 102,
     ProductionSetupFamily = 103,
-    ProductionSetupFamilyTime = 104
+    ProductionSetupFamilyTime = 104,
+    PhysicalFleet = 110,
+    EmptyFleetMovement = 111,
+    EmptyFleetMovementCost = 112,
+    CashFlow = 113,
+    MinimumCashBalance = 114,
+    ConfirmedOperationOrder = 115,
+    ClosedLoopReturns = 116,
+    MixedCapacityLimits = 117
 }

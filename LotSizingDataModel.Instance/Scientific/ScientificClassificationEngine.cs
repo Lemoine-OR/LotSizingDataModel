@@ -149,17 +149,18 @@ public sealed class ScientificClassificationEngine
                     effectiveRequest.DeclaredNotation);
         }
 
-        return AnalyzeSupplyChain(
-            instance.SupplyChain,
+        return AnalyzeInstance(
+            instance,
             effectiveRequest,
             validation);
     }
 
-    private ScientificClassificationResult AnalyzeSupplyChain(
-        SupplyChain supplyChain,
+    private ScientificClassificationResult AnalyzeInstance(
+        LotSizingInstance instance,
         ScientificClassificationRequest request,
-        InstanceModelCheckResult? instanceValidation)
+        InstanceModelCheckResult instanceValidation)
     {
+        var supplyChain = instance.SupplyChain;
         ProductStructureAnalysis productStructureAnalysis =
             ProductStructureAnalyzer.Analyze(
                 supplyChain);
@@ -213,7 +214,8 @@ public sealed class ScientificClassificationEngine
             descriptor,
             request,
             instanceValidation,
-            diagnostics);
+            diagnostics,
+            instance);
     }
 
     private ScientificClassificationResult AnalyzeDescriptorCore(
@@ -221,7 +223,8 @@ public sealed class ScientificClassificationEngine
         ScientificClassificationRequest request,
         InstanceModelCheckResult? instanceValidation,
         IEnumerable<ScientificClassificationDiagnostic>
-            initialDiagnostics)
+            initialDiagnostics,
+        LotSizingInstance? instance = null)
     {
         var diagnostics =
             new List<ScientificClassificationDiagnostic>(
@@ -231,6 +234,12 @@ public sealed class ScientificClassificationEngine
             _notationGenerator.Generate(
                 descriptor,
                 request.DerivedSemantics);
+        var extendedFeaturesKnown = instance is not null && UniversalNotationScheme.SupportsExtendedFeatures(request.NotationSchemeVersion);
+        if (extendedFeaturesKnown)
+            detectedNotation = UniversalNotationScheme.Extend(detectedNotation, instance!, request.NotationSchemeVersion);
+        else if (request.NotationSchemeVersion == UniversalNotationScheme.StructuredVersion)
+            detectedNotation = new UniversalLotSizingNotation(detectedNotation.Alpha, detectedNotation.Beta, detectedNotation.Gamma,
+                UniversalNotationScheme.StructuredVersion);
 
         IReadOnlyList<LotSizingProblemClassMatchResult>
             problemClasses =
@@ -271,7 +280,8 @@ public sealed class ScientificClassificationEngine
 
         ScientificNotationComparison notationComparison =
             CompareDeclaredNotation(
-                descriptor,
+                detectedNotation,
+                extendedFeaturesKnown,
                 request,
                 diagnostics);
 
@@ -293,7 +303,8 @@ public sealed class ScientificClassificationEngine
     }
 
     private ScientificNotationComparison CompareDeclaredNotation(
-        LotSizingProblemDescriptor descriptor,
+        UniversalLotSizingNotation detectedNotation,
+        bool extendedFeaturesKnown,
         ScientificClassificationRequest request,
         ICollection<ScientificClassificationDiagnostic> diagnostics)
     {
@@ -310,7 +321,8 @@ public sealed class ScientificClassificationEngine
         {
             UniversalLotSizingNotation parsed =
                 _notationParser.Parse(
-                    request.DeclaredNotation);
+                    request.DeclaredNotation,
+                    request.NotationSchemeVersion);
 
             declaredSpecification =
                 new UniversalProblemSpecification(
@@ -340,10 +352,11 @@ public sealed class ScientificClassificationEngine
         }
 
         UniversalNotationMatchResult match =
-            _notationMatcher.Match(
-                descriptor,
+            _notationMatcher.MatchDetectedNotation(
+                detectedNotation,
                 declaredSpecification,
-                request.DerivedSemantics);
+                request.DerivedSemantics,
+                extendedFeaturesKnown);
 
         ScientificNotationComparisonKind kind =
             match.Kind switch
