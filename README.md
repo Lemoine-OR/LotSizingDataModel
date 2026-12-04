@@ -26,6 +26,12 @@
   <a href="https://github.com/Lemoine-OR/LotSizingDataModel/releases/latest">
     <img src="https://img.shields.io/badge/DOWNLOAD-Latest%20validated%20release-2EA44F?style=for-the-badge&logo=github&logoColor=white" alt="Download latest validated release">
   </a>
+  <a href="https://github.com/Lemoine-OR/LotSizing.WinUI/releases/latest/download/LotSizing-Setup-x64.exe">
+    <img src="https://img.shields.io/badge/DOWNLOAD-WinUI%20Setup%20(x64)-2EA44F?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download LotSizing WinUI Setup for Windows x64">
+  </a>
+  <a href="https://github.com/Lemoine-OR/LotSizing.WinUI">
+    <img src="https://img.shields.io/badge/GITHUB-LotSizing%20WinUI-0969DA?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Open the LotSizing WinUI repository">
+  </a>
   <a href="https://lemoine-or.github.io/LotSizingDataModel/">
     <img src="https://img.shields.io/badge/DOCUMENTATION-Open%20Doxygen%20portal-0969DA?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Open documentation">
   </a>
