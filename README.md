@@ -29,6 +29,9 @@
   <a href="https://github.com/Lemoine-OR/LotSizing.WinUI/releases/latest/download/LotSizing-Setup-x64.exe">
     <img src="https://img.shields.io/badge/DOWNLOAD-WinUI%20Setup%20(x64)-2EA44F?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download LotSizing WinUI Setup for Windows x64">
   </a>
+  <a href="https://github.com/Lemoine-OR/LotSizing.WinUI/releases/latest/download/LotSizing-Setup-x86.exe">
+    <img src="https://img.shields.io/badge/DOWNLOAD-WinUI%20Setup%20(x86)-2EA44F?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download LotSizing WinUI Setup for Windows x86">
+  </a>
   <a href="https://github.com/Lemoine-OR/LotSizing.WinUI">
     <img src="https://img.shields.io/badge/GITHUB-LotSizing%20WinUI-0969DA?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Open the LotSizing WinUI repository">
   </a>
